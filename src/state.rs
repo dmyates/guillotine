@@ -77,6 +77,7 @@ pub struct AppState {
     pub window_height: f64,
     pub g_pressed: bool,
     pub show_help: bool,
+    pub saving_status: Option<String>,
 }
 
 impl AppState {
@@ -99,6 +100,7 @@ impl AppState {
             window_height: 0.0,
             g_pressed: false,
             show_help: false,
+            saving_status: None,
         }
     }
 

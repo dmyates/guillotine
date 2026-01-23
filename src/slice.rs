@@ -1,26 +1,39 @@
 use image::ImageFormat;
 use std::path::PathBuf;
+use std::sync::mpsc::Sender;
 
-use crate::state::AppState;
+/// Progress message sent during save operation.
+pub enum SaveProgress {
+    /// Currently saving the specified file
+    Saving(String),
+    /// Save completed successfully with count of files saved
+    Done(usize),
+    /// Save failed with error message
+    Error(String),
+}
 
-pub fn save_slices(state: &AppState) -> Result<usize, String> {
-    let boundaries = state.get_sorted_boundaries();
-
+/// Save image slices to disk. Takes owned data so it can be called from a background thread.
+/// Progress updates are sent through the provided sender.
+pub fn save_slices(image_path: PathBuf, boundaries: Vec<i32>, progress: Sender<SaveProgress>) {
     if boundaries.len() < 2 {
-        return Err("No valid boundaries found".to_string());
+        let _ = progress.send(SaveProgress::Error("No valid boundaries found".to_string()));
+        return;
     }
 
-    let img = image::open(&state.image_path)
-        .map_err(|e| format!("Failed to open image: {}", e))?;
+    let img = match image::open(&image_path) {
+        Ok(img) => img,
+        Err(e) => {
+            let _ = progress.send(SaveProgress::Error(format!("Failed to open image: {}", e)));
+            return;
+        }
+    };
 
-    let parent = state.image_path.parent().unwrap_or(std::path::Path::new("."));
-    let stem = state
-        .image_path
+    let parent = image_path.parent().unwrap_or(std::path::Path::new("."));
+    let stem = image_path
         .file_stem()
         .and_then(|s| s.to_str())
         .unwrap_or("image");
-    let extension = state
-        .image_path
+    let extension = image_path
         .extension()
         .and_then(|s| s.to_str())
         .unwrap_or("png");
@@ -49,13 +62,29 @@ pub fn save_slices(state: &AppState) -> Result<usize, String> {
         let output_path: PathBuf =
             parent.join(format!("{}-cut{:03}.{}", stem, i + 1, extension));
 
-        cropped
-            .save_with_format(&output_path, format)
-            .map_err(|e| format!("Failed to save {}: {}", output_path.display(), e))?;
+        let filename = output_path
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or("unknown")
+            .to_string();
 
-        println!("  Saved: {}", output_path.display());
-        count += 1;
+        let _ = progress.send(SaveProgress::Saving(filename));
+
+        match cropped.save_with_format(&output_path, format) {
+            Ok(_) => {
+                println!("  Saved: {}", output_path.display());
+                count += 1;
+            }
+            Err(e) => {
+                let _ = progress.send(SaveProgress::Error(format!(
+                    "Failed to save {}: {}",
+                    output_path.display(),
+                    e
+                )));
+                return;
+            }
+        }
     }
 
-    Ok(count)
+    let _ = progress.send(SaveProgress::Done(count));
 }

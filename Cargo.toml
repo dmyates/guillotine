@@ -1,10 +1,10 @@
 [package]
 name = "guillotine"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
-description = "Wayland image slicer for quickly cutting images into horizontal sections"
+description = "GTK application for chopping up images into uneven horizontal slices."
 license = "MIT"
-repository = "https://github.com/yourusername/guillotine"
+repository = "https://github.com/dmyates/guillotine"
 
 [dependencies]
 gtk4 = "0.9"
@@ -12,4 +12,5 @@ gdk4 = "0.9"
 gdk-pixbuf = "0.20"
 cairo-rs = { version = "0.20", features = ["v1_16"] }
 glib = "0.20"
+gio = "0.20"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp"] }

@@ -1,6 +1,6 @@
 # Guillotine
 
-GTK image slicer that chops up one image into horizontal sections at arbitrary points. Vibed in Rust.
+GTK application for chopping up images into uneven horizontal slices. Vibed in Rust.
 
 ## Intended workflow
 
@@ -8,7 +8,7 @@ GTK image slicer that chops up one image into horizontal sections at arbitrary p
 2. Pan and zoom with the house, vim keys, or even normal arrow keys.
 3. Left click to place one or more horizontal cut lines.
 4. Press `u` to undo a line placed in error.
-5. Press `s` to save each section to a different file (e.g. image.png becomes image-cut001.png, image-cut002.png, image-cut003.png, etc...)
+5. Press `s` to save each section to a different file (e.g. `image.png` becomes `image-cut001.png`, `image-cut002.png`, `image-cut003.png`, etc...)
 
 ## Installation
 
@@ -40,7 +40,7 @@ The binary will be at `target/release/guillotine`.
 ## Usage
 
 ```bash
-guillotine <image_path>
+guillotine path/to/your/image
 ```
 
 ### Controls

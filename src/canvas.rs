@@ -40,6 +40,10 @@ fn draw(cr: &Context, width: i32, height: i32, state: &SharedState) {
     if state_ref.show_help {
         draw_help_overlay(cr, width, height);
     }
+
+    if let Some(ref status) = state_ref.saving_status {
+        draw_saving_indicator(cr, width, height, status);
+    }
 }
 
 fn draw_cut_lines(cr: &Context, width: i32, state: &crate::state::AppState) {
@@ -144,4 +148,34 @@ fn draw_help_overlay(cr: &Context, width: i32, height: i32) {
     cr.set_font_size(12.0);
     cr.move_to(center_x - 100.0, y + 30.0);
     cr.show_text("Press any key or click to close").ok();
+}
+
+fn draw_saving_indicator(cr: &Context, width: i32, height: i32, filename: &str) {
+    let text = format!("Saving: {}", filename);
+
+    cr.select_font_face("Sans", cairo::FontSlant::Normal, cairo::FontWeight::Normal);
+    cr.set_font_size(16.0);
+
+    let extents = cr.text_extents(&text).ok();
+    let text_width = extents.map(|e| e.width()).unwrap_or(200.0);
+    let text_height = extents.map(|e| e.height()).unwrap_or(16.0);
+
+    let padding = 16.0;
+    let box_width = text_width + padding * 2.0;
+    let box_height = 40.0;
+    let box_x = (width as f64 - box_width) / 2.0;
+    let box_y = height as f64 - box_height - 20.0;
+
+    cr.set_source_rgba(0.1, 0.1, 0.1, 0.9);
+    cr.rectangle(box_x, box_y, box_width, box_height);
+    cr.fill().ok();
+
+    cr.set_source_rgba(0.3, 0.6, 1.0, 1.0);
+    cr.set_line_width(2.0);
+    cr.rectangle(box_x, box_y, box_width, box_height);
+    cr.stroke().ok();
+
+    cr.set_source_rgb(1.0, 1.0, 1.0);
+    cr.move_to(box_x + padding, box_y + box_height / 2.0 + text_height / 2.0);
+    cr.show_text(&text).ok();
 }

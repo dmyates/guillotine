@@ -1,11 +1,14 @@
 use gdk4::{Key, ModifierType};
+use glib::ControlFlow;
 use gtk4::prelude::*;
 use gtk4::{
     DrawingArea, EventControllerKey, EventControllerMotion, EventControllerScroll,
     EventControllerScrollFlags, GestureClick, GestureDrag,
 };
+use std::sync::mpsc;
+use std::time::Duration;
 
-use crate::slice::save_slices;
+use crate::slice::{save_slices, SaveProgress};
 use crate::state::SharedState;
 
 const PAN_STEP: f64 = 50.0;
@@ -155,13 +158,63 @@ fn setup_keyboard(drawing_area: &DrawingArea, state: SharedState) {
                 glib::Propagation::Stop
             }
             Key::s => {
-                state_ref.g_pressed = false;
-                drop(state_ref);
-                let state_ref = state.borrow();
-                match save_slices(&state_ref) {
-                    Ok(count) => println!("Saved {} slice(s)", count),
-                    Err(e) => eprintln!("Failed to save slices: {}", e),
+                if state_ref.saving_status.is_some() {
+                    return glib::Propagation::Stop;
                 }
+
+                state_ref.g_pressed = false;
+                let image_path = state_ref.image_path.clone();
+                let boundaries = state_ref.get_sorted_boundaries();
+                state_ref.saving_status = Some("Starting...".to_string());
+                drop(state_ref);
+                da.queue_draw();
+
+                let (sender, receiver) = mpsc::channel();
+
+                let state_clone = state.clone();
+                let da_clone = da.clone();
+                glib::timeout_add_local(Duration::from_millis(16), move || {
+                    match receiver.try_recv() {
+                        Ok(progress) => {
+                            let mut state_ref = state_clone.borrow_mut();
+                            match progress {
+                                SaveProgress::Saving(filename) => {
+                                    state_ref.saving_status = Some(filename);
+                                    drop(state_ref);
+                                    da_clone.queue_draw();
+                                    ControlFlow::Continue
+                                }
+                                SaveProgress::Done(count) => {
+                                    state_ref.saving_status = None;
+                                    drop(state_ref);
+                                    da_clone.queue_draw();
+                                    println!("Saved {} slice(s)", count);
+                                    ControlFlow::Break
+                                }
+                                SaveProgress::Error(e) => {
+                                    state_ref.saving_status = None;
+                                    drop(state_ref);
+                                    da_clone.queue_draw();
+                                    eprintln!("Failed to save slices: {}", e);
+                                    ControlFlow::Break
+                                }
+                            }
+                        }
+                        Err(mpsc::TryRecvError::Empty) => ControlFlow::Continue,
+                        Err(mpsc::TryRecvError::Disconnected) => {
+                            let mut state_ref = state_clone.borrow_mut();
+                            state_ref.saving_status = None;
+                            drop(state_ref);
+                            da_clone.queue_draw();
+                            ControlFlow::Break
+                        }
+                    }
+                });
+
+                gio::spawn_blocking(move || {
+                    save_slices(image_path, boundaries, sender);
+                });
+
                 glib::Propagation::Stop
             }
             Key::q | Key::Escape => {
